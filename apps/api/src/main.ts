@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { loadEnv } from './config/env.schema';
+import { requestContext } from './common/observability/request-context';
 
 async function bootstrap() {
   const env = loadEnv();
@@ -14,6 +15,7 @@ async function bootstrap() {
     app.set('trust proxy', env.TRUST_PROXY_HOPS);
   }
 
+  app.use(requestContext);
   app.use(cookieParser());
   app.enableCors({
     origin: env.CORS_ORIGIN.split(',').map((value) => value.trim()),

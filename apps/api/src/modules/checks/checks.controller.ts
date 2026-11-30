@@ -16,6 +16,7 @@ import { SESSION_COOKIE } from '../auth/auth.constants';
 import { ChecksService } from './checks.service';
 import { CreateCheckDto } from './dto/create-check.dto';
 import { UserFacingCheckError } from './check-errors';
+import { RequestWithId } from '../../common/observability/request-context';
 
 @Controller('checks')
 export class ChecksController {
@@ -27,6 +28,7 @@ export class ChecksController {
   @Post()
   @HttpCode(200)
   async create(@Req() req: Request, @Body() body: unknown) {
+    const { requestId } = req as RequestWithId;
     let dto: CreateCheckDto;
     try {
       dto = CreateCheckDto.parse(body);
@@ -44,6 +46,7 @@ export class ChecksController {
       return await this.checksService.createCheck(dto, {
         userId: user?.id ?? null,
         ip: req.ip ?? 'unknown',
+        requestId,
       });
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -56,6 +59,7 @@ export class ChecksController {
       throw new ServiceUnavailableException({
         code: 'CHECK_UNAVAILABLE',
         message: 'We could not read this mint right now. Try again in a moment.',
+        requestId,
       });
     }
   }

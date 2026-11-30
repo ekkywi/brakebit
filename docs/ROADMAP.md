@@ -80,7 +80,7 @@ Priorities are intentional. Finish each band before inventing adjacent product s
 3. Global recently-reviewed mints UI (unique by address from Neon) — **done**; optional auth for per-user history still open
 4. Pay-as-you-go credits (crypto top-up preferred) — see [`AUTH.md`](./AUTH.md); **Phase A done**; Phase B Langkah 1–6 done in code (campaigns, expiring lots, ledger, welcome 10 credits / 7 days, guest 1 free check/day, credit gate, `/dashboard` balance); record the signed-in check test, then admin campaign dashboard (Phase B2), then USDC top-up. **Decided 26 Nov 2026: B2 and C are postponed; UI work comes first.**
 5. Stronger address validation / dead-mint messaging — **done** (28 Nov 2026): base58 check in the web field and in `CreateCheckDto` (non-base58 never reaches RPC or the guest quota); the API sends only copy written for users (`UserFacingCheckError`), and any other provider error becomes a fixed 503 `CHECK_UNAVAILABLE`, so raw RPC text (which can hold an API key) is never shown
-6. Basic observability (request id, provider latency, failure reasons)
+6. Basic observability (request id, provider latency, failure reasons): **in progress** (30 Nov 2026). Done in code: `x-request-id` on every request (echoed back, safe incoming id reused), one JSON line per request (`http_request`), one line per check (`check_result` with `cache`, `live`, or `failed`, `providerMs`, `unknownSignals`). Verified by curl: id echoed, cache hit reused with `cached: true`, guest quota blocks a second live mint with 401. Still open: confirm the log lines in the API terminal, and confirm that the 503 body carries `requestId`
 7. Optional force-refresh to bypass check cache (e.g. `?fresh=1` / UI control)
 
 ### P2 — Later

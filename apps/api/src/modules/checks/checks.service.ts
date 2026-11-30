@@ -9,9 +9,11 @@ import { randomUUID } from 'crypto';
 import { CreditsService } from '../credits/credits.service';
 import { GuestQuotaService } from '../credits/guest-quota.service';
 import { GuestLimitReachedException } from '../credits/guest-limit.error';
+import { logEvent } from '../../common/observability/log';
+import { UserFacingCheckError } from './check-errors';
 import { CREDIT_COSTS } from '../credits/credits.pricing';
 
-export type CheckCaller = { userId: string | null; ip: string };
+export type CheckCaller = { userId: string | null; ip: string; requestId: string };
 
 const DISCLAIMER =
     `Brakebit provides risk indicators for informational purposes only. This is not investment advice, and a score is not an assurance of safety or performance.`;
@@ -43,9 +45,18 @@ export class ChecksService {
 
     async createCheck(dto: CreateCheckDto, caller: CheckCaller): Promise<RiskReport> {
         const chain = dto.chain ?? 'solana';
+        const startedAt = Date.now();
+        const requestId = caller.requestId ?? 'none';
 
         const cached = await this.findFreshCachedReport(dto.address, chain);
-        if (cached) return cached;
+        if (cached) {
+            logEvent('check_result', {
+                requestId,
+                outcome: 'cache',
+                durationMs: Date.now() - startedAt,
+            });
+            return cached;
+        }
 
         const gated = Boolean(process.env.DATABASE_URL);
         const refId = randomUUID();
@@ -63,12 +74,22 @@ export class ChecksService {
         }
 
         let input, sources, signalReasons, token;
+        const providerStartedAt = Date.now();
         try {
             ({ input, sources, signalReasons, token } = await this.solanaProvider.fetchScoreInput(dto.address));
         } catch (error) {
             if (gated) await this.refundAllowance(caller, refId);
+            logEvent('check_result', {
+                requestId,
+                outcome: 'failed',
+                errorKind: error instanceof UserFacingCheckError ? 'user_facing' : 'system',
+                providerMs: Date.now() - providerStartedAt,
+                durationMs: Date.now() - startedAt,
+                refundattempted: gated,
+            });
             throw error;
         }
+        const providerMs = Date.now() - providerStartedAt;
 
         const scored = computeRiskScore(input);
         const signals = scored.signals.map((signal) => {
@@ -102,6 +123,14 @@ export class ChecksService {
         };
 
         await this.saveCheckHistory(report, caller.userId);
+
+        logEvent('check_result', {
+            requestId,
+            outcome: 'live',
+            providerMs,
+            durationMs: Date.now() - startedAt,
+            unknownSignals: signals.filter((signal) => signal.status === 'unknown').length,
+        })
         return report;
     }
 
