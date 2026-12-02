@@ -2,7 +2,9 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
+  Param,
   Post,
   Req,
   Res,
@@ -61,7 +63,11 @@ export class AuthController {
     assertAllowedOrigin(req);
     try {
       const dto = VerifyDto.parse(body);
-      const result = await this.authService.verifySignIn(dto);
+      const result = await this.authService.verifySignIn({
+        ...dto,
+        userAgent: req.headers['user-agent'] ?? null,
+        ip: req.ip ?? null,
+      });
       await this.claimWelcome(result.user.id);
 
       setSessionCookie(res, result.sessionToken, result.sessionMaxAgeMs);
@@ -105,5 +111,26 @@ export class AuthController {
       });
     }
     return { user };
+  }
+
+  @Get('sessions')
+  async sessions(@Req() req: Request) {
+    const token = req.cookies?.[SESSION_COOKIE] as string | undefined;
+    return this.authService.listSessions(token);
+  }
+
+  @Post('sessions/revoke-others')
+  async revokeOthers(@Req() req: Request) {
+    assertAllowedOrigin(req);
+    const token = req.cookies?.[SESSION_COOKIE] as string | undefined;
+    return this.authService.revokeOtherSessions(token);
+  }
+
+  @Delete('sessions/:id')
+  async revokeSession(@Req() req: Request, @Param('id') id: string) {
+    assertAllowedOrigin(req);
+    const token = req.cookies?.[SESSION_COOKIE] as string | undefined;
+    await this.authService.revokeSession(token, id);
+    return { ok: true };
   }
 }

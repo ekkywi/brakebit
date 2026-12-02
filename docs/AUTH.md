@@ -23,6 +23,24 @@ Update the status table here whenever a phase ships.
 - Purchased credits do not expire (unless product rules change later).
 - A future **admin dashboard** will create and manage campaigns/events. It ships after the Phase B core and needs its own admin guard.
 
+### Product decisions for session security (agreed 2 Dec 2026)
+
+Session hardening for signed-in users. Complements Phase A (opaque hashed session + httpOnly cookie). **Not built yet.**
+
+| Topic | Decision |
+|---|---|
+| Absolute TTL | **24 hours** from session creation (`SESSION_TTL_MS` = 86_400_000). Whichever limit hits first wins with idle. |
+| Idle timeout | **30 minutes** without activity. Enforced on the **server** via `lastSeenAt` (not browser-only timers). |
+| What counts as activity | Authenticated API requests that carry the session cookie (including `/auth/me`). Pure scroll / mousemove alone does **not** count. |
+| Heartbeat (UX) | While the member app tab is focused, the web client may call `/auth/me` (or a tiny ping) about every **5 minutes** so reading a report does not idle-out. Throttle; do not ping on every scroll. |
+| Expiry warning | About **2 minutes** before idle expiry, show a prompt to continue (one API call refreshes `lastSeenAt`). If a spend action gets `401` for a dead session, keep the mint/input and recover after re-login (same idea as resume-check). |
+| Session metadata | On create (and not on every request): `userAgent`, salted `ipHash` (never store raw IP), `lastSeenAt`, optional **approx city + country** from a GeoIP lookup at session create only (nullable; show “Location unknown” when missing). Do not claim precise location. |
+| Session list UI | Entry from the **AccountMenu** (near Log out), not the sidebar. Page: **`/dashboard/user/sessions`**. Future profile/settings can live under `/dashboard/user/*`. |
+| Revoke | Revoke **one** other session; **Sign out other devices** (all except current). Do **not** auto-revoke other sessions on every new login. Current logout still revokes only the current session. |
+| Honesty | Reduces stolen-session window; does not remove phishing/malware risk. No “unhackable session” marketing. |
+
+Defaults in API code are now 24h (`SESSION_TTL_MS`) and 30m idle (`SESSION_IDLE_TTL_MS`). GeoIP city/country remains a stub (`null`) until a provider is wired.
+
 ### Product decisions for Phase B (agreed)
 
 | Topic | Decision |
@@ -86,7 +104,8 @@ Update the status table here whenever a phase ships.
 | Admin guard + campaign dashboard | **Not started** (Phase B2) |
 | Crypto top-up (Solana USDC / Solana Pay) | **Not started** (Phase C) |
 | Basic observability (request id + structured logs) | **Done** (2 Dec 2026; ROADMAP P1 #6) |
-| Force-refresh bypass cache | **Done** (2 Dec 2026; ROADMAP P1 #7): API `fresh` + guest reject verified; member UI "Force live · 1 credit" on `/dashboard/check` (disabled at 0 credits). Browser retest of spend + cache bypass still for the owner |
+| Force-refresh bypass cache | **Done** (2 Dec 2026; ROADMAP P1 #7): API `fresh` + guest reject verified; member UI "Force live" on `/dashboard/check` with spend confirm. Owner confirmed in browser |
+| Session security (TTL 24h, idle 30m, list, revoke, approx city) | **API partial** (2 Dec 2026; ROADMAP P1 #8): schema + migrate; default TTL 24h / idle 30m; `me` enforces idle + touches `lastSeenAt`; login stores UA/`ipHash` (GeoIP stub null); `GET/DELETE /auth/sessions`, `POST /auth/sessions/revoke-others`. Still open: GeoIP provider, web heartbeat/warning, `/dashboard/user/sessions` UI |
 | Email + password as required path | Explicitly **out of scope** for MVP |
 
 ---
@@ -97,7 +116,7 @@ Update the status table here whenever a phase ships.
 
 1. Prisma: `User.walletAddress`, `AuthNonce`, `Session` — **done**
 2. API `auth` module: nonce / verify / logout / me + httpOnly cookie — **done**
-3. Env: `AUTH_DOMAIN`, `SESSION_TTL_MS`, `AUTH_NONCE_TTL_MS` — **done**
+3. Env: `AUTH_DOMAIN`, `SESSION_TTL_MS` (default 24h), `SESSION_IDLE_TTL_MS` (default 30m), `AUTH_NONCE_TTL_MS` — **done**
 4. Web header: Phantom connect → sign message → verify → short address + logout — **done**
 5. Origin check on mutating auth routes; tighter throttle on `/auth/*`; `SessionAuthGuard` exported — **done**
 
@@ -190,6 +209,7 @@ Ledger `type` values (small on purpose): `promo_grant`, `purchase`, `spend`, `re
 
 - **Deployment (planned):** web on Vercel at `https://brakebit.com`, API on Render at `https://api.brakebit.com`. Required settings: `CORS_ORIGIN=https://brakebit.com`, `AUTH_DOMAIN=brakebit.com`, `SESSION_COOKIE_DOMAIN=.brakebit.com`, `TRUST_PROXY_HOPS=1` on the API, and `NEXT_PUBLIC_API_URL=https://api.brakebit.com` on the web. Vercel preview URLs are a different site, so they cannot use the cookie against the production API. Test previews separately. Verify that guest quota counts different IPs before launch.
 - Force-refresh (P1 #7): API + `/dashboard/check` control shipped.
+- **Session security (P1 #8):** API partial (schema, TTL/idle, metadata stub, list/revoke routes). Web UI + GeoIP + heartbeat still open.
 - Optional email link for recovery (still no required password).
 - Observability: auth failures, payment anomalies, spend errors.
 - External security review before strong security claims in marketing.
@@ -202,8 +222,11 @@ Ledger `type` values (small on purpose): `promo_grant`, `purchase`, `spend`, `re
 |---|---|---|
 | `POST` | `/auth/solana/nonce` | Creates one-time nonce; rate limited |
 | `POST` | `/auth/solana/verify` | Verifies signature; sets httpOnly session cookie |
-| `POST` | `/auth/logout` | Revokes session |
-| `GET` | `/auth/me` | `{ id, walletAddress }` or 401 |
+| `POST` | `/auth/logout` | Revokes **current** session |
+| `GET` | `/auth/me` | `{ id, walletAddress }` or 401; refreshes `lastSeenAt`; enforces absolute + idle expiry (revokes on idle) |
+| `GET` | `/auth/sessions` | List non-revoked, non-expired, non-idle sessions; marks `current` |
+| `DELETE` | `/auth/sessions/:id` | Revoke one other session (`CANNOT_REVOKE_CURRENT` if self) |
+| `POST` | `/auth/sessions/revoke-others` | Revoke all except current; returns `{ revoked }` |
 
 Reject verify when: wrong domain in message, reused nonce, expired nonce, bad signature, address mismatch.
 
@@ -226,7 +249,7 @@ Reject verify when: wrong domain in message, reused nonce, expired nonce, bad si
 ## Handoff checklist for the next agent / machine
 
 1. Read [`AUTH.md`](./AUTH.md) (this file), [`ROADMAP.md`](./ROADMAP.md), [`STRUCTURE.md`](./STRUCTURE.md), [`DESIGN.md`](./DESIGN.md) for any UI.
-2. Phase A is done. Phase B Langkah 1–6 are done in code. The Langkah 6 main flow was tested manually by the owner. Next is **UI work** (decided 26 Nov 2026). Phase B2 and Phase C are postponed until the owner asks for them. Manual web tests stay pending. Pending manual tests: Phantom sign-in (Phase A), welcome claim (Phase B Langkah 3), signed-in check that spends a credit, and the landing, check, and dashboard redesign in the browser. Track them in [`continue-prompt.md`](./continue-prompt.md). Product decisions (guest quota, welcome 10 credits / 7 days, two-bucket balance UI, balance lives on `/dashboard` not in the header) are agreed; see "Product decisions for Phase B".
+2. Phase A is done. Phase B Langkah 1–6 are done in code. Force refresh (P1 #7) is done. Phase B2 and Phase C remain postponed until the owner asks. **Next agreed product work:** session security (P1 #8) — see "Product decisions for session security". Also open: P0 #2 signal depth, per-user history, OG, Phase D deploy. Track status in [`continue-prompt.md`](./continue-prompt.md).
 3. Do not invent trading, custody, or multi-chain payment stubs.
 4. After shipping a phase: update the status table above and the matching ROADMAP rows.
 5. Security: follow the Phase A checklist; do not weaken nonce/session rules for convenience.

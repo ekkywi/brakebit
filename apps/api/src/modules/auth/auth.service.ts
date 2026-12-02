@@ -6,6 +6,7 @@ import {
 import { PublicKey } from '@solana/web3.js';
 import bs58 from 'bs58';
 import nacl from 'tweetnacl';
+import { createHmac } from 'crypto';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { randomToken, sha256Hex } from './crypto-util';
 import {
@@ -36,8 +37,27 @@ export class AuthService {
   }
 
   private sessionTtlMs(): number {
-    const value = Number(process.env.SESSION_TTL_MS ?? 604_800_000);
-    return Number.isFinite(value) && value > 0 ? value : 604_800_000;
+    const value = Number(process.env.SESSION_TTL_MS ?? 86_400_000);
+    return Number.isFinite(value) && value > 0 ? value : 86_400_000;
+  }
+
+  private sessionIdleTtlMs(): number {
+    const value = Number(process.env.SESSION_IDLE_TTL_MS ?? 1_800_000);
+    return Number.isFinite(value) && value > 0 ? value : 1_800_000;
+  }
+
+  private hashIp(ip: string): string | null {
+    const salt = process.env.GUEST_IP_SALT?.trim();
+    if (!salt || !ip || ip === 'unknown') return null;
+    return createHmac('sha256', salt).update(ip).digest('hex');
+  }
+
+  /** GeoIP provider later; city/country stay null until wired. */
+  private async approxLocation(_ip: string): Promise<{
+    approxCity: string | null;
+    approxCountry: string | null;
+  }> {
+    return { approxCity: null, approxCountry: null };
   }
 
   async createNonce(
@@ -73,6 +93,8 @@ export class AuthService {
     address: string;
     message: string;
     signature: string;
+    userAgent?: string | null;
+    ip?: string | null;
   }): Promise<{
     user: { id: string; walletAddress: string };
     sessionToken: string;
@@ -163,14 +185,23 @@ export class AuthService {
       });
     }
 
-    const sessionToken = randomToken(32);
+    const now = new Date();
     const sessionMaxAgeMs = this.sessionTtlMs();
+    const ip = input.ip?.trim() || '';
+    const location = await this.approxLocation(ip);
+
+    const sessionToken = randomToken(32);
 
     await this.prisma.session.create({
       data: {
         userId: user.id,
         tokenHash: sha256Hex(sessionToken),
-        expiresAt: new Date(Date.now() + sessionMaxAgeMs),
+        expiresAt: new Date(now.getTime() + sessionMaxAgeMs),
+        lastSeenAt: now,
+        userAgent: input.userAgent?.slice(0, 512) || null,
+        ipHash: this.hashIp(ip),
+        approxCity: location.approxCity,
+        approxCountry: location.approxCountry,
       },
     });
 
@@ -200,20 +231,157 @@ export class AuthService {
     this.requireDatabase();
     if (!sessionToken) return null;
 
+    const now = new Date();
+
     const session = await this.prisma.session.findFirst({
       where: {
         tokenHash: sha256Hex(sessionToken),
         revokedAt: null,
-        expiresAt: { gt: new Date() },
+        expiresAt: { gt: now },
       },
       include: { user: true },
     });
 
     if (!session?.user.walletAddress) return null;
 
+    const idleLimitMs = this.sessionIdleTtlMs();
+    if (now.getTime() - session.lastSeenAt.getTime() > idleLimitMs) {
+      await this.prisma.session.update({
+        where: { id: session.id },
+        data: { revokedAt: now },
+      });
+      return null;
+    }
+
+    await this.prisma.session.update({
+      where: { id: session.id },
+      data: { lastSeenAt: now },
+    });
+
     return {
       id: session.user.id,
       walletAddress: session.user.walletAddress,
     };
+  }
+
+  async listSessions(sessionToken: string | undefined): Promise<{
+    sessions: Array<{
+      id: string;
+      current: boolean;
+      createdAt: string;
+      lastSeenAt: string;
+      expiresAt: string;
+      userAgent: string | null;
+      approxCity: string | null;
+      approxCountry: string | null;
+    }>;
+  }> {
+    this.requireDatabase();
+    const current = await this.requireActiveSession(sessionToken);
+    const now = new Date();
+    const idleLimitMs = this.sessionIdleTtlMs();
+  
+    const rows = await this.prisma.session.findMany({
+      where: {
+        userId: current.userId,
+        revokedAt: null,
+        expiresAt: { gt: now },
+      },
+      orderBy: { lastSeenAt: 'desc' },
+    });
+  
+    const sessions = rows
+      .filter(
+        (row) => now.getTime() - row.lastSeenAt.getTime() <= idleLimitMs,
+      )
+      .map((row) => ({
+        id: row.id,
+        current: row.id === current.id,
+        createdAt: row.createdAt.toISOString(),
+        lastSeenAt: row.lastSeenAt.toISOString(),
+        expiresAt: row.expiresAt.toISOString(),
+        userAgent: row.userAgent,
+        approxCity: row.approxCity,
+        approxCountry: row.approxCountry,
+      }));
+  
+    return { sessions };
+  }
+  
+  async revokeSession(
+    sessionToken: string | undefined,
+    sessionId: string,
+  ): Promise<void> {
+    this.requireDatabase();
+    const current = await this.requireActiveSession(sessionToken);
+    if (sessionId === current.id) {
+      throw new BadRequestException({
+        code: 'CANNOT_REVOKE_CURRENT',
+        message: 'Use logout to end this device session',
+      });
+    }
+  
+    const result = await this.prisma.session.updateMany({
+      where: {
+        id: sessionId,
+        userId: current.userId,
+        revokedAt: null,
+      },
+      data: { revokedAt: new Date() },
+    });
+  
+    if (result.count === 0) {
+      throw new BadRequestException({
+        code: 'SESSION_NOT_FOUND',
+        message: 'Session not found',
+      });
+    }
+  }
+  
+  async revokeOtherSessions(sessionToken: string | undefined): Promise<{
+    revoked: number;
+  }> {
+    this.requireDatabase();
+    const current = await this.requireActiveSession(sessionToken);
+    const result = await this.prisma.session.updateMany({
+      where: {
+        userId: current.userId,
+        revokedAt: null,
+        NOT: { id: current.id },
+      },
+      data: { revokedAt: new Date() },
+    });
+    return { revoked: result.count };
+  }
+  
+  private async requireActiveSession(sessionToken: string | undefined): Promise<{
+    id: string;
+    userId: string;
+  }> {
+    const user = await this.me(sessionToken);
+    if (!user || !sessionToken) {
+      throw new UnauthorizedException({
+        code: 'NOT_AUTHENTICATED',
+        message: 'Not signed in',
+      });
+    }
+  
+    const session = await this.prisma.session.findFirst({
+      where: {
+        tokenHash: sha256Hex(sessionToken),
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      select: { id: true, userId: true },
+    });
+  
+    if (!session) {
+      throw new UnauthorizedException({
+        code: 'NOT_AUTHENTICATED',
+        message: 'Not signed in',
+      });
+    }
+  
+    return session;
   }
 }
