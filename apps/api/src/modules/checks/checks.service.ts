@@ -12,6 +12,7 @@ import { GuestLimitReachedException } from '../credits/guest-limit.error';
 import { logEvent } from '../../common/observability/log';
 import { UserFacingCheckError } from './check-errors';
 import { CREDIT_COSTS } from '../credits/credits.pricing';
+import { ForceRefreshRequiresSignInException } from '../credits/force-refresh-auth.error';
 
 export type CheckCaller = { userId: string | null; ip: string; requestId: string };
 
@@ -47,26 +48,34 @@ export class ChecksService {
         const chain = dto.chain ?? 'solana';
         const startedAt = Date.now();
         const requestId = caller.requestId ?? 'none';
+        const fresh = dto.fresh === true;
 
-        const cached = await this.findFreshCachedReport(dto.address, chain);
-        if (cached) {
-            logEvent('check_result', {
-                requestId,
-                outcome: 'cache',
-                durationMs: Date.now() - startedAt,
-            });
-            return cached;
+        if (fresh && !caller.userId) {
+            throw new ForceRefreshRequiresSignInException();
+        }
+
+        if (!fresh) {
+            const cached = await this.findFreshCachedReport(dto.address, chain);
+            if (cached) {
+                logEvent('check_result', {
+                    requestId,
+                    outcome: 'cache',
+                    durationMs: Date.now() - startedAt,
+                });
+                return cached;
+            }
         }
 
         const gated = Boolean(process.env.DATABASE_URL);
         const refId = randomUUID();
+        const spendReason = fresh ? 'force_refresh' : 'live_check';
 
         if (gated) {
             if (caller.userId) {
                 await this.credits.spend(caller.userId, {
                     amount: CREDIT_COSTS.live_check,
                     refId,
-                    reason: 'live_check',
+                    reason: spendReason,
                 });
             } else if (!(await this.guestQuota.consume(caller.ip))) {
                 throw new GuestLimitReachedException();
@@ -127,6 +136,7 @@ export class ChecksService {
         logEvent('check_result', {
             requestId,
             outcome: 'live',
+            fresh,
             providerMs,
             durationMs: Date.now() - startedAt,
             unknownSignals: signals.filter((signal) => signal.status === 'unknown').length,

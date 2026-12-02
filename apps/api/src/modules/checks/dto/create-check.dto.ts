@@ -7,6 +7,7 @@ const BASE58 = /^[1-9A-HJ-NP-Za-km-z]+$/;
 export class CreateCheckDto {
   address!: string;
   chain?: Chain;
+  fresh = false;
 
   static parse(body: unknown): CreateCheckDto {
     if (!body || typeof body !== 'object') {
@@ -31,6 +32,7 @@ export class CreateCheckDto {
     const dto = new CreateCheckDto();
     dto.address = address;
     dto.chain = chain;
+    dto.fresh = raw.fresh === true;
     return dto;
   }
 

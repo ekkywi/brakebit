@@ -17,12 +17,32 @@ import {
   isAddressReady,
 } from "../lib/address";
 
+/** Default matches API `CHECK_CACHE_TTL_MS` (5m). Used only to skip spend confirm. */
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+export type SpendConfirmContext = {
+  mint: string;
+  kind: "live" | "force";
+};
+
 type Options = {
   /** Return true when the error is handled elsewhere, so no inline alert is shown. */
   onApiError?: (error: ApiError, context: { mint: string }) => boolean;
   /** Runs after every check settles, whether it returned a report or failed. */
   onSettled?: () => void;
+  /**
+   * Asked only when the client expects a credit spend (force, or run/recent
+   * that does not look like a free cache hit). Return false to abort.
+   */
+  confirmSpend?: (ctx: SpendConfirmContext) => Promise<boolean>;
 };
+
+function withinCacheTtl(iso: string | undefined): boolean {
+  if (!iso) return false;
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return false;
+  return Date.now() - at < CACHE_TTL_MS;
+}
 
 /**
  * State and actions of the check workspace. The guest page and the member page
@@ -30,7 +50,11 @@ type Options = {
  * screens can look different without the check flow being written twice.
  * Needs a Suspense boundary above it (reads the URL search params).
  */
-export function useTokenCheck({ onApiError, onSettled }: Options = {}) {
+export function useTokenCheck({
+  onApiError,
+  onSettled,
+  confirmSpend,
+}: Options = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -163,9 +187,40 @@ export function useTokenCheck({ onApiError, onSettled }: Options = {}) {
     setError(null);
   }
 
-  async function runCheck(mint: string) {
+  function likelyFreeCache(mint: string, recentCreatedAt?: string): boolean {
+    if (withinCacheTtl(recentCreatedAt)) return true;
+    if (
+      report?.address === mint &&
+      report.cached &&
+      withinCacheTtl(report.checkedAt)
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  async function runCheck(
+    mint: string,
+    options?: {
+      fresh?: boolean;
+      recentCreatedAt?: string;
+      /** Set when another dialog already confirmed the spend. */
+      skipConfirm?: boolean;
+    },
+  ) {
     const trimmed = mint.trim();
     if (!isAddressReady(trimmed)) return;
+
+    const fresh = options?.fresh === true;
+    const expectsSpend =
+      fresh || !likelyFreeCache(trimmed, options?.recentCreatedAt);
+    if (expectsSpend && confirmSpend && !options?.skipConfirm) {
+      const ok = await confirmSpend({
+        mint: trimmed,
+        kind: fresh ? "force" : "live",
+      });
+      if (!ok) return;
+    }
 
     setLoading(true);
     setError(null);
@@ -176,6 +231,7 @@ export function useTokenCheck({ onApiError, onSettled }: Options = {}) {
       const result = await createTokenCheck({
         address: trimmed,
         chain: "solana",
+        ...(fresh ? { fresh: true } : {}),
       });
       setReport(result);
       setRecentRefresh((n) => n + 1);
@@ -192,12 +248,18 @@ export function useTokenCheck({ onApiError, onSettled }: Options = {}) {
     }
   }
 
-  /** Fills the mint and runs a live check. */
-  function run(mint: string) {
+  /** Fills the mint and runs a check (uses cache when still fresh). */
+  function run(mint: string, options?: { skipConfirm?: boolean }) {
     setAddress(mint.trim());
     setSelectedLabel(null);
     setExampleNote(null);
-    void runCheck(mint);
+    void runCheck(mint, { skipConfirm: options?.skipConfirm });
+  }
+
+  /** Signed-in only: skip cache and spend 1 credit. Guest UI must not call this. */
+  function forceRefresh() {
+    if (!ready) return;
+    void runCheck(address, { fresh: true });
   }
 
   function pickRecent(item: RecentCheckItem) {
@@ -209,7 +271,7 @@ export function useTokenCheck({ onApiError, onSettled }: Options = {}) {
     );
     closeSearch();
     setExampleNote(null);
-    void runCheck(item.address);
+    void runCheck(item.address, { recentCreatedAt: item.createdAt });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -250,6 +312,7 @@ export function useTokenCheck({ onApiError, onSettled }: Options = {}) {
     pickHit,
     pickRecent,
     run,
+    forceRefresh,
     submit,
   };
 }

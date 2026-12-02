@@ -5,15 +5,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useCreditBalance } from "@/features/credits/use-credit-balance";
 import { useTokenCheck } from "../hooks/use-token-check";
 import { takePendingCheck } from "../lib/pending-check";
-import {
-  FieldMessages,
-  MintField,
-  SampleButton,
-  SearchField,
-} from "./CheckFields";
+import { FieldMessages, MintField, SearchField } from "./CheckFields";
 import { CheckResults } from "./CheckResults";
 import { CreditLine } from "./CreditLine";
 import { ResumeCheckDialog } from "./ResumeCheckDialog";
+import {
+  SpendCreditDialog,
+  type SpendKind,
+} from "./SpendCreditDialog";
 
 function creditsAction(code: string | null) {
   if (code !== "insufficient_credits") return null;
@@ -35,11 +34,39 @@ function creditsAction(code: string | null) {
  */
 export function MemberCheck() {
   const consumedRef = useRef(false);
+  const spendResolver = useRef<((ok: boolean) => void) | null>(null);
+  const creditsTotalRef = useRef<number | null>(null);
+
   const [resumeMint, setResumeMint] = useState<string | null>(null);
+  const [spendPrompt, setSpendPrompt] = useState<{
+    mint: string;
+    kind: SpendKind;
+  } | null>(null);
 
   const { balance, status, reload } = useCreditBalance(true);
+  const creditsTotal =
+    balance !== null ? balance.promo.balance + balance.topup.balance : null;
+  creditsTotalRef.current = creditsTotal;
+
+  const confirmSpend = useCallback(
+    (ctx: { mint: string; kind: SpendKind }) => {
+      // No credits to spend: let the request run (cache hit or 402).
+      if ((creditsTotalRef.current ?? 0) <= 0) {
+        return Promise.resolve(true);
+      }
+      return new Promise<boolean>((resolve) => {
+        spendResolver.current = resolve;
+        setSpendPrompt(ctx);
+      });
+    },
+    [],
+  );
+
   // A live check spends a credit (and a system failure refunds it), so read the balance again.
-  const check = useTokenCheck({ onSettled: () => void reload() });
+  const check = useTokenCheck({
+    onSettled: () => void reload(),
+    confirmSpend,
+  });
 
   // Read the guest's pending check once. The ref keeps Strict Mode's second effect run from losing it.
   useEffect(() => {
@@ -53,8 +80,17 @@ export function MemberCheck() {
   function confirmResume() {
     const mint = resumeMint;
     setResumeMint(null);
-    if (mint) check.run(mint);
+    if (mint) check.run(mint, { skipConfirm: true });
   }
+
+  function closeSpendPrompt(ok: boolean) {
+    spendResolver.current?.(ok);
+    spendResolver.current = null;
+    setSpendPrompt(null);
+  }
+
+  const canForce =
+    check.ready && !check.loading && creditsTotal !== null && creditsTotal > 0;
 
   return (
     <>
@@ -72,7 +108,7 @@ export function MemberCheck() {
             <SearchField check={check} showLabel />
             <MintField check={check} showLabel />
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1">
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
             <button
               type="submit"
               disabled={check.loading || !check.ready}
@@ -80,10 +116,23 @@ export function MemberCheck() {
             >
               {check.loading ? "Checking…" : "Run check"}
             </button>
-            <SampleButton check={check} />
+            <button
+              type="button"
+              onClick={check.forceRefresh}
+              disabled={!canForce}
+              className="btn btn-secondary"
+              title={
+                creditsTotal === 0
+                  ? "Needs at least 1 credit"
+                  : "Skip cache and spend 1 credit"
+              }
+            >
+              Force live
+            </button>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-[var(--muted)]">
-            A live check uses 1 credit unless the result is already cached.
+            Run check is free when a result is still cached. Force live always
+            spends 1 credit and reads the mint again.
           </p>
           <div className="mt-3">
             <FieldMessages check={check} />
@@ -107,6 +156,16 @@ export function MemberCheck() {
           mint={resumeMint}
           onConfirm={confirmResume}
           onClose={closeResume}
+        />
+      ) : null}
+
+      {spendPrompt ? (
+        <SpendCreditDialog
+          mint={spendPrompt.mint}
+          kind={spendPrompt.kind}
+          creditsTotal={creditsTotal}
+          onConfirm={() => closeSpendPrompt(true)}
+          onClose={() => closeSpendPrompt(false)}
         />
       ) : null}
     </>

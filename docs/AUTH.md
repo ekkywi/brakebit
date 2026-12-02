@@ -12,6 +12,7 @@ Update the status table here whenever a phase ships.
 
 - Pay-per-check preferred over subscription for now.
 - **1 live check = 1 credit.** Cache hit within `CHECK_CACHE_TTL_MS` (default 5 minutes) is **free** (no spend, no RPC, no insert).
+- **Force refresh** (bypass cache for a mint still inside the TTL): **1 credit**, same as a normal live check. Not a premium price. **Signed-in users only.** Guests cannot request force refresh (API rejects; no guest-quota consume). After TTL expires, a normal request is already live again without a special flag.
 - Token search + recently-reviewed table remain free.
 - Prefer **full crypto top-up** for user privacy; **USDC on Solana** first.
 - Primary identity for MVP: **wallet sign-in** (Sign-In with Solana style). Email/password is **not** required.
@@ -26,14 +27,16 @@ Update the status table here whenever a phase ships.
 
 | Topic | Decision |
 |---|---|
-| Guest (no login) | **1 free live check per day.** After that, show a prompt to sign in / register. Cache hits, search, and the recent table stay free and do not count. |
+| Guest (no login) | **1 free live check per day.** After that, show a prompt to sign in / register. Cache hits, search, and the recent table stay free and do not count. **No force refresh.** |
 | Welcome campaign (seed) | **10 credits**, valid **7 days** from claim (`trigger = first_login`). Changeable later through the admin dashboard; existing lots keep their original expiry. |
 | Balance UI | Two buckets: **Top-up credits** (purchased, no expiry) and **Promo credits** (all promo lots combined, show soonest expiry). Spend order is still soonest-expiring first, so promo is used before top-up. |
+| Force refresh (P1 #7) | **1 credit** for signed-in users; skips cache; refund on system failure like other spends. Guests: capability denied (not available on public `/check`). Decided 2 Dec 2026. **API + member UI done** (body `fresh: true`; "Force live · 1 credit" on `/dashboard/check`). |
 
 #### Guest quota rules
 
 - Identify guests by a **salted hash of the client IP** (never store the raw IP for this purpose). Store counts per `(ipHash, day)` in a small `GuestUsage` table; reset at 00:00 UTC.
 - Only a **live (cache-miss) check** consumes the guest quota.
+- Guests **must not** send a force-refresh / `fresh` flag. Reject before spend/quota with `401` and code `force_refresh_requires_sign_in`. Do not consume guest quota on that rejection. Verified by curl (2 Dec 2026).
 - This is a soft limit: VPNs or shared IPs can bypass or collide. That is acceptable. The real gate is credits for signed-in users.
 - When a guest is over quota, return `401` with code `guest_limit_reached` so the web app can show the sign-in prompt. Signed-in users with no credits get `402` with code `insufficient_credits`.
 - Keep the existing per-IP throttler in place; it protects the API, while the daily quota is a product limit.
@@ -83,7 +86,7 @@ Update the status table here whenever a phase ships.
 | Admin guard + campaign dashboard | **Not started** (Phase B2) |
 | Crypto top-up (Solana USDC / Solana Pay) | **Not started** (Phase C) |
 | Basic observability (request id + structured logs) | **Done** (2 Dec 2026; ROADMAP P1 #6) |
-| Force-refresh bypass cache | Not started (ROADMAP P1 #7) |
+| Force-refresh bypass cache | **Done** (2 Dec 2026; ROADMAP P1 #7): API `fresh` + guest reject verified; member UI "Force live · 1 credit" on `/dashboard/check` (disabled at 0 credits). Browser retest of spend + cache bypass still for the owner |
 | Email + password as required path | Explicitly **out of scope** for MVP |
 
 ---
@@ -186,7 +189,7 @@ Ledger `type` values (small on purpose): `promo_grant`, `purchase`, `spend`, `re
 ### Phase D — Hardening
 
 - **Deployment (planned):** web on Vercel at `https://brakebit.com`, API on Render at `https://api.brakebit.com`. Required settings: `CORS_ORIGIN=https://brakebit.com`, `AUTH_DOMAIN=brakebit.com`, `SESSION_COOKIE_DOMAIN=.brakebit.com`, `TRUST_PROXY_HOPS=1` on the API, and `NEXT_PUBLIC_API_URL=https://api.brakebit.com` on the web. Vercel preview URLs are a different site, so they cannot use the cookie against the production API. Test previews separately. Verify that guest quota counts different IPs before launch.
-- Force-refresh to bypass check cache (paid live re-check).
+- Force-refresh (P1 #7): API + `/dashboard/check` control shipped.
 - Optional email link for recovery (still no required password).
 - Observability: auth failures, payment anomalies, spend errors.
 - External security review before strong security claims in marketing.
