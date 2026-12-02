@@ -82,7 +82,8 @@ Update the status table here whenever a phase ships.
 | Welcome claim on first successful wallet login | **Done** (Phase B Langkah 3; manual test pending) |
 | Admin guard + campaign dashboard | **Not started** (Phase B2) |
 | Crypto top-up (Solana USDC / Solana Pay) | **Not started** (Phase C) |
-| Force-refresh bypass cache | Not started (ROADMAP P1) |
+| Basic observability (request id + structured logs) | **Done** (2 Dec 2026; ROADMAP P1 #6) |
+| Force-refresh bypass cache | Not started (ROADMAP P1 #7) |
 | Email + password as required path | Explicitly **out of scope** for MVP |
 
 ---
