@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { logoutAuth } from "@/features/auth/api";
 import { useSession } from "@/features/auth/session";
@@ -130,7 +131,14 @@ export function AccountMenu() {
             )}
           </div>
 
-          <div className="mt-4 border-t border-[var(--border)] pt-4">
+          <div className="mt-4 space-y-2 border-t border-[var(--border)] pt-4">
+            <Link
+              href="/dashboard/user/sessions"
+              className="btn btn-secondary btn-sm inline-flex min-h-11 w-full items-center justify-center"
+              onClick={() => setOpen(false)}
+            >
+              Sessions
+            </Link>
             <button
               type="button"
               className="btn btn-secondary btn-sm min-h-11 w-full"

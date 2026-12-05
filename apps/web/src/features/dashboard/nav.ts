@@ -24,6 +24,12 @@ export function isNavItemActive(item: DashboardNavItem, pathname: string): boole
 
 /** Page title for the dashboard header, taken from the nav item that matches the path. */
 export function dashboardTitle(pathname: string): string {
+  if (
+    pathname === "/dashboard/user/sessions" ||
+    pathname.startsWith("/dashboard/user/sessions/")
+  ) {
+    return "Sessions";
+  }
   return (
     DASHBOARD_NAV.find((item) => isNavItemActive(item, pathname))?.label ??
     "Dashboard"

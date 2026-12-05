@@ -17,7 +17,7 @@ export class ApiError extends Error {
 }
 
 type ApiRequestOptions = {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "DELETE";
   query?: Record<string, string>;
   body?: unknown;
   fallbackError: string;

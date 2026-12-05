@@ -105,7 +105,7 @@ Defaults in API code are now 24h (`SESSION_TTL_MS`) and 30m idle (`SESSION_IDLE_
 | Crypto top-up (Solana USDC / Solana Pay) | **Not started** (Phase C) |
 | Basic observability (request id + structured logs) | **Done** (2 Dec 2026; ROADMAP P1 #6) |
 | Force-refresh bypass cache | **Done** (2 Dec 2026; ROADMAP P1 #7): API `fresh` + guest reject verified; member UI "Force live" on `/dashboard/check` with spend confirm. Owner confirmed in browser |
-| Session security (TTL 24h, idle 30m, list, revoke, approx city) | **API partial** (2 Dec 2026; ROADMAP P1 #8): schema + migrate; default TTL 24h / idle 30m; `me` enforces idle + touches `lastSeenAt`; login stores UA/`ipHash` (GeoIP stub null); `GET/DELETE /auth/sessions`, `POST /auth/sessions/revoke-others`. Still open: GeoIP provider, web heartbeat/warning, `/dashboard/user/sessions` UI |
+| Session security (TTL 24h, idle 30m, list, revoke, approx city) | **UI + API mostly done** (5 Dec 2026; ROADMAP P1 #8): schema, TTL/idle, list/revoke API, `/dashboard/user/sessions` + AccountMenu link. Still open: GeoIP provider, focused-tab heartbeat + idle warning |
 | Email + password as required path | Explicitly **out of scope** for MVP |
 
 ---
@@ -209,7 +209,7 @@ Ledger `type` values (small on purpose): `promo_grant`, `purchase`, `spend`, `re
 
 - **Deployment (planned):** web on Vercel at `https://brakebit.com`, API on Render at `https://api.brakebit.com`. Required settings: `CORS_ORIGIN=https://brakebit.com`, `AUTH_DOMAIN=brakebit.com`, `SESSION_COOKIE_DOMAIN=.brakebit.com`, `TRUST_PROXY_HOPS=1` on the API, and `NEXT_PUBLIC_API_URL=https://api.brakebit.com` on the web. Vercel preview URLs are a different site, so they cannot use the cookie against the production API. Test previews separately. Verify that guest quota counts different IPs before launch.
 - Force-refresh (P1 #7): API + `/dashboard/check` control shipped.
-- **Session security (P1 #8):** API partial (schema, TTL/idle, metadata stub, list/revoke routes). Web UI + GeoIP + heartbeat still open.
+- **Session security (P1 #8):** API + sessions UI shipped. GeoIP provider and idle heartbeat/warning still open.
 - Optional email link for recovery (still no required password).
 - Observability: auth failures, payment anomalies, spend errors.
 - External security review before strong security claims in marketing.
