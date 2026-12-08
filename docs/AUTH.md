@@ -258,7 +258,7 @@ Reject verify when: wrong domain in message, reused nonce, expired nonce, bad si
 ## Handoff checklist for the next agent / machine
 
 1. Read [`AUTH.md`](./AUTH.md) (this file), [`ROADMAP.md`](./ROADMAP.md), [`STRUCTURE.md`](./STRUCTURE.md), [`DESIGN.md`](./DESIGN.md) for any UI.
-2. Phase A–B core, P1 #5–#8 (including GeoIP), P0 #2 signal depth, and per-user check history are done in code. Phase B2 and Phase C remain postponed until the owner asks. **Next options:** OG, Phase D deploy. Track status in [`continue-prompt.md`](./continue-prompt.md).
+2. Phase A–B core, P1 #5–#8 (including GeoIP), P0 #2 signal depth, per-user check history, and OG image are done in code. Phase B2 and Phase C remain postponed until the owner asks. **Next options:** Phase D deploy. Track status in [`continue-prompt.md`](./continue-prompt.md).
 3. Do not invent trading, custody, or multi-chain payment stubs.
 4. After shipping a phase: update the status table above and the matching ROADMAP rows.
 5. Security: follow the Phase A checklist; do not weaken nonce/session rules for convenience.

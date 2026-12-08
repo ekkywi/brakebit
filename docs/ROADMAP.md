@@ -90,7 +90,7 @@ Priorities are intentional. Finish each band before inventing adjacent product s
 1. Quota / subscription plans if usage needs gating beyond pay-per-check
 2. Export / share a report snapshot (no fake “verified” badges)
 3. Additional chains only after Solana providers stay credible
-4. Favicon / OG assets. Favicon done (27 Nov 2026): `apps/web/src/app/icon.svg` is the brand mark, and the template `favicon.ico` was removed. OG image still open under `apps/web/public`
+4. Favicon / OG assets — **done** (favicon 27 Nov 2026; OG 8 Dec 2026): `apps/web/src/app/icon.svg`; Open Graph / Twitter card via `opengraph-image.tsx` + `twitter-image.tsx` (spec-sheet card, four-square mark). Set `NEXT_PUBLIC_SITE_URL` in production for absolute image URLs.
 5. Self-hosted indexer (only if RPC/index APIs are no longer enough)
 
 ---

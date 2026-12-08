@@ -129,7 +129,8 @@ packages/db/
 
 | Path | Intent | Survival |
 |---|---|---|
-| `apps/web/public/` | Favicon, OG images, static files | keep at least one asset or `.gitkeep` when empty |
+| `apps/web/public/` | Static files | keep at least one asset or `.gitkeep` when empty |
+| `apps/web/src/app/opengraph-image.tsx` | OG / Twitter share card (generated) | pair with `twitter-image.tsx`; set `NEXT_PUBLIC_SITE_URL` in prod |
 
 When you add a new intentional empty folder, put a `.gitkeep` in it and add a row here.
 
