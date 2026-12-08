@@ -227,7 +227,12 @@ export class AuthService {
 
   async me(
     sessionToken: string | undefined,
-  ): Promise<{ id: string; walletAddress: string } | null> {
+  ): Promise<{
+    id: string;
+    walletAddress: string;
+    idleExpiresAt: string;
+    sessionExpiresAt: string;
+  } | null> {
     this.requireDatabase();
     if (!sessionToken) return null;
 
@@ -261,6 +266,8 @@ export class AuthService {
     return {
       id: session.user.id,
       walletAddress: session.user.walletAddress,
+      idleExpiresAt: new Date(now.getTime() + idleLimitMs).toISOString(),
+      sessionExpiresAt: session.expiresAt.toISOString(),
     };
   }
 

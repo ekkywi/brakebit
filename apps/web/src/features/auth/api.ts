@@ -5,13 +5,35 @@ export type AuthUser = {
   walletAddress: string;
 };
 
-/** Returns null when there is no valid session (401). */
-export async function fetchAuthMe(): Promise<AuthUser | null> {
+export type AuthMeResult = {
+  user: AuthUser;
+  /** ISO time; empty when the API did not send idle timing. */
+  idleExpiresAt: string;
+  sessionExpiresAt: string;
+};
+
+/** Returns null only when there is no valid session (401 or missing user). */
+export async function fetchAuthMe(): Promise<AuthMeResult | null> {
   try {
-    const body = await apiRequest<{ user?: AuthUser }>("/auth/me", {
+    const body = await apiRequest<{
+      user?: AuthUser;
+      idleExpiresAt?: string;
+      sessionExpiresAt?: string;
+    }>("/auth/me", {
       fallbackError: "Failed to load session",
     });
-    return body.user ?? null;
+
+    if (!body.user?.walletAddress) return null;
+
+    return {
+      user: body.user,
+      idleExpiresAt:
+        typeof body.idleExpiresAt === "string" ? body.idleExpiresAt : "",
+      sessionExpiresAt:
+        typeof body.sessionExpiresAt === "string"
+          ? body.sessionExpiresAt
+          : "",
+    };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;

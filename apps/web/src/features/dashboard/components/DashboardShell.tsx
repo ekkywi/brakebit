@@ -10,6 +10,7 @@ import { DashboardHeader } from "./DashboardHeader";
 import { DashboardSidebar } from "./DashboardSidebar";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { MobileNavDrawer } from "./MobileNavDrawer";
+import { SessionIdleGuard } from "@/features/auth/components/SessionIdleGuard";
 
 type Props = {
   children: ReactNode;
@@ -68,6 +69,7 @@ export function DashboardShell({ children, initialCollapsed = false }: Props) {
           onOpenMenu={() => setMenuOpen(true)}
           onToggleSidebar={toggleCollapsed}
         />
+        <SessionIdleGuard />
         <main className="min-w-0 flex-1">
           {loading ? <DashboardSkeleton /> : children}
         </main>

@@ -103,14 +103,20 @@ export class AuthController {
     const token = req.cookies?.[SESSION_COOKIE] as string | undefined;
     const user = await this.authService.me(token);
     if (!user) {
-      // A stale cookie (expired or revoked) is removed here, so middleware stops treating the visitor as signed in.
       if (token) clearSessionCookie(res);
       throw new UnauthorizedException({
         code: 'NOT_AUTHENTICATED',
         message: 'Not signed in',
       });
     }
-    return { user };
+    return {
+      user: {
+        id: user.id,
+        walletAddress: user.walletAddress,
+      },
+      idleExpiresAt: user.idleExpiresAt,
+      sessionExpiresAt: user.sessionExpiresAt,
+    };
   }
 
   @Get('sessions')

@@ -17,7 +17,7 @@ type Props = {
  * After sign-in, the session change sends the user to the dashboard (see RedirectIfSignedIn).
  */
 export function GuestLimitDialog({ mint, onClose }: Props) {
-  const { setUser } = useSession();
+  const { setUser, refreshSession } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const primaryRef = useRef<HTMLButtonElement | null>(null);
@@ -30,6 +30,7 @@ export function GuestLimitDialog({ mint, onClose }: Props) {
       // Save before the session changes, because that change triggers the redirect.
       savePendingCheck(mint);
       setUser(user);
+      await refreshSession();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed");
       setBusy(false);

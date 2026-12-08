@@ -10,7 +10,7 @@ import { signInWithPhantom } from "../sign-in";
  * the redirect to the dashboard happens in RedirectIfSignedIn.
  */
 export function SignInButton() {
-  const { user, loading, setUser } = useSession();
+  const { user, loading, setUser, refreshSession } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasPhantom, setHasPhantom] = useState(false);
@@ -24,6 +24,7 @@ export function SignInButton() {
     setError(null);
     try {
       setUser(await signInWithPhantom());
+      await refreshSession();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed");
       setBusy(false);

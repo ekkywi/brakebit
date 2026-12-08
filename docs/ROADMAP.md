@@ -57,7 +57,7 @@ Solana only in shared types and UI. Other chains stay off the product surface un
 | Auth / per-user history | Recently reviewed is global (anon); per signed-in user history not built |
 | Auth / credits | Phase A wallet login **done**; Phase B Langkah 1–6 **done** in code (campaign lots, ledger, welcome on login, guest quota, credit gate, `/credits/me`, `/dashboard` with balance and guest modal; owner tested the main flow, signed-in check with credits still to record); admin campaign dashboard and USDC top-up still open — [`AUTH.md`](./AUTH.md) |
 | Observability | **Done** (2 Dec 2026): `x-request-id`, JSON `http_request` / `check_result`; see P1 #6 |
-| Session security | **UI + API mostly done** (5 Dec 2026): list/revoke UI at `/dashboard/user/sessions`; GeoIP + heartbeat/warning still open — P1 #8 / [`AUTH.md`](./AUTH.md) |
+| Session security | **Done except GeoIP** (8 Dec 2026): list/revoke UI, heartbeat + idle warning; approx city still stub — P1 #8 / [`AUTH.md`](./AUTH.md) |
 
 ---
 
@@ -83,7 +83,7 @@ Priorities are intentional. Finish each band before inventing adjacent product s
 5. Stronger address validation / dead-mint messaging — **done** (28 Nov 2026): base58 check in the web field and in `CreateCheckDto` (non-base58 never reaches RPC or the guest quota); the API sends only copy written for users (`UserFacingCheckError`), and any other provider error becomes a fixed 503 `CHECK_UNAVAILABLE`, so raw RPC text (which can hold an API key) is never shown
 6. Basic observability (request id, provider latency, failure reasons): **done** (2 Dec 2026). `x-request-id` on every request (echoed back, safe incoming id reused); one JSON line per request (`http_request`); one line per check (`check_result` with `cache`, `live`, or `failed`, plus `providerMs` / `unknownSignals` when applicable). Verified: curl id echo, guest quota 401, cache hit; API terminal showed matching `check_result` (`outcome: cache`) + `http_request` status 200. 503 `CHECK_UNAVAILABLE` body includes `requestId` in code; live RPC-down path not retested
 7. Force-refresh to bypass check cache — **done** (2 Dec 2026): signed-in only; **1 credit**; body `fresh: true` skips cache; ledger reason `force_refresh`; guests `401 force_refresh_requires_sign_in` (curl-verified). Member UI: "Force live" + spend confirm on `/dashboard/check`. See [`AUTH.md`](./AUTH.md)
-8. Session security — **UI + API mostly done** (5 Dec 2026): absolute TTL **24h** + idle **30m**; list/revoke API; `/dashboard/user/sessions` via AccountMenu (revoke one + sign out other devices). Still open: GeoIP provider, focused-tab heartbeat + ~2m idle warning. See [`AUTH.md`](./AUTH.md)
+8. Session security — **done except GeoIP** (8 Dec 2026): absolute TTL **24h** + idle **30m**; list/revoke API + `/dashboard/user/sessions`; `SessionIdleGuard` (~5m focused-tab heartbeat, ~2m idle warning via `idleExpiresAt` on `/auth/me`). Still open: GeoIP provider for approx city/country. See [`AUTH.md`](./AUTH.md)
 
 ### P2 — Later
 
