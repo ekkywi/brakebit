@@ -44,7 +44,7 @@ export function AccountMenu() {
     return loading ? (
       <span
         aria-hidden
-        className="block h-11 w-11 animate-pulse border border-[var(--border)]"
+        className="block h-11 w-11 animate-pulse bg-[var(--subtle)]"
       />
     ) : null;
   }
@@ -75,7 +75,11 @@ export function AccountMenu() {
         aria-expanded={open}
         aria-controls={panelId}
         aria-label="Account menu"
-        className="flex h-11 w-11 items-center justify-center border border-[var(--border)] text-[var(--fg)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+        className={`inline-flex h-11 w-11 items-center justify-center border transition-colors ${
+          open
+            ? "border-[var(--border)] text-[var(--fg)]"
+            : "border-transparent text-[var(--muted)] hover:border-[var(--border)] hover:text-[var(--fg)]"
+        }`}
       >
         <UserIcon size={18} />
       </button>
@@ -133,11 +137,11 @@ export function AccountMenu() {
 
           <div className="mt-4 space-y-2 border-t border-[var(--border)] pt-4">
             <Link
-              href="/dashboard/user/sessions"
+              href="/dashboard/user"
               className="btn btn-secondary btn-sm inline-flex min-h-11 w-full items-center justify-center"
               onClick={() => setOpen(false)}
             >
-              Sessions
+              Account
             </Link>
             <button
               type="button"

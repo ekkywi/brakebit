@@ -43,7 +43,9 @@ Status (per tanggal 25 Nov 2026):
 - Favicon (28 Nov 2026): `favicon.ico` bawaan template dihapus. Ikon hanya `apps/web/src/app/icon.svg` (empat kotak).
 - UI pass (26–27 Nov 2026) selesai: sudut 0px, skala 80%, blok saldo, dashboard polos, logo. Pengecekan layar member dengan login dilaporkan pemilik sudah oke (28 Nov 2026).
 - P0 nomor 2 kedalaman sinyal (8 Des 2026): SELESAI. Mint age: pagination `getSignaturesForAddress` (default 5 halaman × 1000, `MINT_AGE_MAX_PAGES`). LP lock: mid-range diverifikasi on-chain (supply 0 = burned 100%; supply > 0 = share di largest accounts milik locker dikenal); dust partial ≤5% boleh diomit; material yang gagal diverifikasi tetap Unknown. Copy product.ts + DESIGN/ROADMAP diperbarui. Tes unit mint-age + lp-lock.
-- BERIKUTNYA: riwayat per-user / OG / Phase D. Fase B2 dan C ditunda sampai pemilik memintanya.
+- Riwayat per-user (8 Des 2026): SELESAI. Setiap run (mint boleh berulang), privat per `userId`; `GET /checks/me/history` + `SessionAuthGuard`; UI `/dashboard/user/history` (`CheckHistoryView`); tautan baris ke `/dashboard/check?address=…`. Global recent tetap di halaman Check.
+- Account hub (8 Des 2026): SELESAI. AccountMenu hanya **Account** + Log out; hub `/dashboard/user` (`AccountHub`) membungkus Your history, Sessions, dan halaman akun nanti.
+- BERIKUTNYA: OG / Phase D. Fase B2 dan C ditunda sampai pemilik memintanya.
 
 Mulai dari "BERIKUTNYA", kecuali saya minta topik lain. Cek dulu AUTH.md karena status bisa berubah.
 ```

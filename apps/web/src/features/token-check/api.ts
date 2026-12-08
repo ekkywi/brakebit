@@ -56,3 +56,17 @@ export async function fetchRecentChecks(
   );
   return Array.isArray(body.results) ? body.results : [];
 }
+
+/** Signed-in user's own check runs (every insert, newest first). */
+export async function fetchMyCheckHistory(
+  limit = 20,
+): Promise<RecentCheckItem[]> {
+  const body = await apiRequest<{ results?: RecentCheckItem[] }>(
+    "/checks/me/history",
+    {
+      query: { limit: String(limit) },
+      fallbackError: "Failed to load your check history",
+    },
+  );
+  return Array.isArray(body.results) ? body.results : [];
+}

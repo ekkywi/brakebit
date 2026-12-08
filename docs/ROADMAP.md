@@ -54,7 +54,7 @@ Solana only in shared types and UI. Other chains stay off the product surface un
 |---|---|
 | Mint age | Paginated RPC signatures (default up to 5×1000 pages via `MINT_AGE_MAX_PAGES`); still Unknown if the last page is full |
 | LP / liquidity | LP lock from Rugcheck (USD-weighted, 95% threshold, LP-token pools only) with on-chain verify for mid-range shares (burned supply or known locker owners); liquidity from DexScreener (sum of Solana pools). Unknown when the source has no data or material partials cannot be verified |
-| Auth / per-user history | Recently reviewed is global (anon); per signed-in user history not built |
+| Auth / per-user history | **Done** (8 Dec 2026): every run, private to `userId`, `GET /checks/me/history` + `/dashboard/user/history` via AccountMenu; global recent kept — [`AUTH.md`](./AUTH.md) |
 | Auth / credits | Phase A wallet login **done**; Phase B Langkah 1–6 **done** in code (campaign lots, ledger, welcome on login, guest quota, credit gate, `/credits/me`, `/dashboard` with balance and guest modal; owner tested the main flow, signed-in check with credits still to record); admin campaign dashboard and USDC top-up still open — [`AUTH.md`](./AUTH.md) |
 | Observability | **Done** (2 Dec 2026): `x-request-id`, JSON `http_request` / `check_result`; see P1 #6 |
 | Session security | **Done** (8 Dec 2026): list/revoke UI, heartbeat + idle warning, GeoIP approx city/country at session create — P1 #8 / [`AUTH.md`](./AUTH.md) |
@@ -78,7 +78,7 @@ Priorities are intentional. Finish each band before inventing adjacent product s
 
 1. Rate limiting on `POST /checks` — **done**
 2. Token name/symbol search — **done**
-3. Global recently-reviewed mints UI (unique by address from Neon) — **done**; optional auth for per-user history still open
+3. Global recently-reviewed mints UI (unique by address from Neon) — **done**. Per-user history (every run, private, `/dashboard/user/history`) — **done** (8 Dec 2026); see [`AUTH.md`](./AUTH.md)
 4. Pay-as-you-go credits (crypto top-up preferred) — see [`AUTH.md`](./AUTH.md); **Phase A done**; Phase B Langkah 1–6 done in code (campaigns, expiring lots, ledger, welcome 10 credits / 7 days, guest 1 free check/day, credit gate, `/dashboard` balance); record the signed-in check test, then admin campaign dashboard (Phase B2), then USDC top-up. **Decided 26 Nov 2026: B2 and C are postponed; UI work comes first.**
 5. Stronger address validation / dead-mint messaging — **done** (28 Nov 2026): base58 check in the web field and in `CreateCheckDto` (non-base58 never reaches RPC or the guest quota); the API sends only copy written for users (`UserFacingCheckError`), and any other provider error becomes a fixed 503 `CHECK_UNAVAILABLE`, so raw RPC text (which can hold an API key) is never shown
 6. Basic observability (request id, provider latency, failure reasons): **done** (2 Dec 2026). `x-request-id` on every request (echoed back, safe incoming id reused); one JSON line per request (`http_request`); one line per check (`check_result` with `cache`, `live`, or `failed`, plus `providerMs` / `unknownSignals` when applicable). Verified: curl id echo, guest quota 401, cache hit; API terminal showed matching `check_result` (`outcome: cache`) + `http_request` status 200. 503 `CHECK_UNAVAILABLE` body includes `requestId` in code; live RPC-down path not retested

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "@/shared/ui/Dialog";
+import { AccountBackLink } from "@/features/dashboard/components/AccountBackLink";
 import {
   fetchAuthSessions,
   revokeAuthSession,
@@ -84,6 +85,7 @@ export function SessionsView() {
         <h1 className="sr-only">Sessions</h1>
 
         <section className="cell space-y-3 py-5 md:py-6">
+          <AccountBackLink href="/dashboard/user" label="Back to Account" />
           <p className="max-w-2xl text-sm leading-relaxed text-[var(--muted)]">
             Sessions last up to 24 hours, and end after 30 minutes without API
             activity. Sign out a device you do not recognize.

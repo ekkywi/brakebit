@@ -9,6 +9,7 @@ import {
   Query,
   Req,
   ServiceUnavailableException,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthService } from '../auth/auth.service';
@@ -17,6 +18,11 @@ import { ChecksService } from './checks.service';
 import { CreateCheckDto } from './dto/create-check.dto';
 import { UserFacingCheckError } from './check-errors';
 import { RequestWithId } from '../../common/observability/request-context';
+import { Throttle } from '@nestjs/throttler';
+import {
+  SessionAuthGuard,
+  type AuthedRequest,
+} from '../auth/guards/session-auth.guard';
 
 @Controller('checks')
 export class ChecksController {
@@ -70,6 +76,20 @@ export class ChecksController {
     const limit = Number.isFinite(parsed) ? parsed : 20;
     return {
       results: await this.checksService.listRecent(limit),
+    };
+  }
+
+  @Get('me/history')
+  @UseGuards(SessionAuthGuard)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  async myHistory(
+    @Req() req: AuthedRequest,
+    @Query('limit') limitRaw?: string,
+  ) {
+    const parsed = Number(limitRaw ?? 20);
+    const limit = Number.isFinite(parsed) ? parsed : 20;
+    return {
+      results: await this.checksService.listMyHistory(req.user!.id, limit),
     };
   }
 }

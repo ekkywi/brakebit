@@ -35,7 +35,7 @@ Session hardening for signed-in users. Complements Phase A (opaque hashed sessio
 | Heartbeat (UX) | While the member app tab is focused, the web client may call `/auth/me` (or a tiny ping) about every **5 minutes** so reading a report does not idle-out. Throttle; do not ping on every scroll. |
 | Expiry warning | About **2 minutes** before idle expiry, show a prompt to continue (one API call refreshes `lastSeenAt`). If a spend action gets `401` for a dead session, keep the mint/input and recover after re-login (same idea as resume-check). |
 | Session metadata | On create (and not on every request): `userAgent`, salted `ipHash` (never store raw IP), `lastSeenAt`, optional **approx city + country** from a GeoIP lookup at session create only (nullable; show “Location unknown” when missing). Do not claim precise location. |
-| Session list UI | Entry from the **AccountMenu** (near Log out), not the sidebar. Page: **`/dashboard/user/sessions`**. Future profile/settings can live under `/dashboard/user/*`. |
+| Session list UI | Account area via **AccountMenu → Account** hub (`/dashboard/user`), not the sidebar. Sessions page: **`/dashboard/user/sessions`**. Future profile/settings live under `/dashboard/user/*` and get a row on the hub. |
 | Revoke | Revoke **one** other session; **Sign out other devices** (all except current). Do **not** auto-revoke other sessions on every new login. Current logout still revokes only the current session. |
 | Honesty | Reduces stolen-session window; does not remove phishing/malware risk. No “unhackable session” marketing. |
 
@@ -49,6 +49,8 @@ Defaults in API code are now 24h (`SESSION_TTL_MS`) and 30m idle (`SESSION_IDLE_
 | Welcome campaign (seed) | **10 credits**, valid **7 days** from claim (`trigger = first_login`). Changeable later through the admin dashboard; existing lots keep their original expiry. |
 | Balance UI | Two buckets: **Top-up credits** (purchased, no expiry) and **Promo credits** (all promo lots combined, show soonest expiry). Spend order is still soonest-expiring first, so promo is used before top-up. |
 | Force refresh (P1 #7) | **1 credit** for signed-in users; skips cache; refund on system failure like other spends. Guests: capability denied (not available on public `/check`). Decided 2 Dec 2026. **API + member UI done** (body `fresh: true`; "Force live · 1 credit" on `/dashboard/check`). |
+| Per-user check history | **Every run** (same mint may appear many times), newest first. Default **20** rows, max **50**. **Private to the signed-in user** (filter `CheckHistory.userId`). Global recently-reviewed stays on `/check` and `/dashboard/check`. Personal history: page **`/dashboard/user/history`**, linked from the **Account** hub (`/dashboard/user`). Decided 8 Dec 2026. **Done** (API `GET /checks/me/history` + UI). |
+| Account hub | AccountMenu exposes a single **Account** link to **`/dashboard/user`** (`AccountHub`), which lists Your history, Sessions, and future account pages. Log out stays on the menu. Decided 8 Dec 2026. **Done.** |
 
 #### Guest quota rules
 
@@ -228,6 +230,13 @@ Ledger `type` values (small on purpose): `promo_grant`, `purchase`, `spend`, `re
 | `DELETE` | `/auth/sessions/:id` | Revoke one other session (`CANNOT_REVOKE_CURRENT` if self) |
 | `POST` | `/auth/sessions/revoke-others` | Revoke all except current; returns `{ revoked }` |
 
+### Checks (related)
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/checks/recent` | Global unique mints (latest per address); public |
+| `GET` | `/checks/me/history` | Signed-in only; this user’s runs (every insert), newest first; `{ results }`; `limit` default 20, max 50 |
+
 Reject verify when: wrong domain in message, reused nonce, expired nonce, bad signature, address mismatch.
 
 ---
@@ -249,7 +258,7 @@ Reject verify when: wrong domain in message, reused nonce, expired nonce, bad si
 ## Handoff checklist for the next agent / machine
 
 1. Read [`AUTH.md`](./AUTH.md) (this file), [`ROADMAP.md`](./ROADMAP.md), [`STRUCTURE.md`](./STRUCTURE.md), [`DESIGN.md`](./DESIGN.md) for any UI.
-2. Phase A–B core, P1 #5–#8 (including GeoIP), and P0 #2 signal depth (mint-age pagination + LP mid-range on-chain verify) are done in code. Phase B2 and Phase C remain postponed until the owner asks. **Next options:** per-user history, OG, Phase D deploy. Track status in [`continue-prompt.md`](./continue-prompt.md).
+2. Phase A–B core, P1 #5–#8 (including GeoIP), P0 #2 signal depth, and per-user check history are done in code. Phase B2 and Phase C remain postponed until the owner asks. **Next options:** OG, Phase D deploy. Track status in [`continue-prompt.md`](./continue-prompt.md).
 3. Do not invent trading, custody, or multi-chain payment stubs.
 4. After shipping a phase: update the status table above and the matching ROADMAP rows.
 5. Security: follow the Phase A checklist; do not weaken nonce/session rules for convenience.

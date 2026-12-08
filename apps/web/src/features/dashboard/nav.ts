@@ -30,6 +30,15 @@ export function dashboardTitle(pathname: string): string {
   ) {
     return "Sessions";
   }
+  if (
+    pathname === "/dashboard/user/history" ||
+    pathname.startsWith("/dashboard/user/history/")
+  ) {
+    return "Your history";
+  }
+  if (pathname === "/dashboard/user" || pathname.startsWith("/dashboard/user/")) {
+    return "Account";
+  }
   return (
     DASHBOARD_NAV.find((item) => isNavItemActive(item, pathname))?.label ??
     "Dashboard"

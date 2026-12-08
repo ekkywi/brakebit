@@ -209,6 +209,53 @@ export class ChecksService {
         }
     }
 
+    async listMyHistory(
+        userId: string,
+        limit = 20,
+    ): Promise<RecentCheckItem[]> {
+        if (!process.env.DATABASE_URL) return [];
+
+        const take = Math.min(Math.max(limit, 1), 50);
+
+        try {
+            const rows = await this.prisma.checkHistory.findMany({
+                where: { userId },
+                orderBy: { createdAt: 'desc' },
+                take,
+                select: {
+                    id: true,
+                    address: true,
+                    chain: true,
+                    score: true,
+                    level: true,
+                    summary: true,
+                    createdAt: true,
+                    raw: true,
+                },
+            });
+
+            return rows.map((row) => {
+                const raw = row.raw as { token?: RecentCheckItem['token'] } | null;
+                return {
+                    id: row.id,
+                    address: row.address,
+                    chain: row.chain,
+                    score: row.score,
+                    level: row.level,
+                    summary: row.summary,
+                    createdAt: row.createdAt.toISOString(),
+                    token: raw?.token ?? null,
+                };
+            });
+        } catch (error) {
+            console.warn(
+                '[ChecksService] Failed to list my check history',
+                error instanceof Error ? error.message : error,
+            );
+            return [];
+        }
+    }
+
     private async saveCheckHistory(report: RiskReport, userId: string | null ): Promise<void> {
         if (!process.env.DATABASE_URL) return;
 
