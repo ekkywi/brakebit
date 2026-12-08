@@ -107,7 +107,7 @@ export class ChecksService {
         });
 
         const baseFreshness =
-            'Mint authority, freeze authority, top-holder share, mint age (when history is short enough), and display metadata are read from Solana RPC / DAS when available. Liquidity comes from DexScreener pools; LP lock comes from Rugcheck, weighted by USD. Either can be Unknown when its source has no data for the mint.';
+            'Mint authority, freeze authority, top-holder share, mint age (paginated RPC history), and display metadata are read from Solana RPC / DAS when available. Liquidity comes from DexScreener pools; LP lock comes from Rugcheck (USD-weighted) with on-chain checks for mid-range locked shares. Any signal can be Unknown when its source has no data for the mint.';
         // Provider notes can carry raw error text (an RPC URL with an API key), so
         // they are never shown. Unknown reasons come from fixed copy in signalReasons.
         const freshnessNote = baseFreshness;

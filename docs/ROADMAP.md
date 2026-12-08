@@ -52,8 +52,8 @@ Solana only in shared types and UI. Other chains stay off the product surface un
 
 | Area | Gap |
 |---|---|
-| Mint age | Phase 1 only: full 1000-signature page → age stays unknown (no deep pagination yet) |
-| LP / liquidity | Read since 26 Nov 2026: LP lock from Rugcheck (USD-weighted, 95% threshold, LP-token pools only; any mid-range pool, above 0 and below 100, makes it Unknown until verified against lockers); liquidity from DexScreener (sum of Solana pools). Unknown when the source has no data |
+| Mint age | Paginated RPC signatures (default up to 5×1000 pages via `MINT_AGE_MAX_PAGES`); still Unknown if the last page is full |
+| LP / liquidity | LP lock from Rugcheck (USD-weighted, 95% threshold, LP-token pools only) with on-chain verify for mid-range shares (burned supply or known locker owners); liquidity from DexScreener (sum of Solana pools). Unknown when the source has no data or material partials cannot be verified |
 | Auth / per-user history | Recently reviewed is global (anon); per signed-in user history not built |
 | Auth / credits | Phase A wallet login **done**; Phase B Langkah 1–6 **done** in code (campaign lots, ledger, welcome on login, guest quota, credit gate, `/credits/me`, `/dashboard` with balance and guest modal; owner tested the main flow, signed-in check with credits still to record); admin campaign dashboard and USDC top-up still open — [`AUTH.md`](./AUTH.md) |
 | Observability | **Done** (2 Dec 2026): `x-request-id`, JSON `http_request` / `check_result`; see P1 #6 |
@@ -68,7 +68,7 @@ Priorities are intentional. Finish each band before inventing adjacent product s
 ### P0 — Real checks (Solana-first)
 
 1. Live Solana provider (mint / freeze / top holder / age phase 1 / Token-2022 / metadata) — **done**
-2. Deeper mint-age pagination only if needed; verify the LP-lock mid-range values against lockers (see DESIGN.md, Credibility rules)
+2. Deeper mint-age pagination + LP-lock mid-range on-chain verify — **done** (8 Dec 2026). See DESIGN.md, Credibility rules. Optional later: raise `MINT_AGE_MAX_PAGES` / verify more partial LP mints if RPC budget allows
 3. Persist successful checks when `DATABASE_URL` is set; keep soft-fail when it is not — **done**
 4. Short TTL check cache (reuse history, skip RPC/insert) — **done** (default 5m; `CHECK_CACHE_TTL_MS`)
 5. Honest empty/error states when a signal source is unavailable — **mostly in place**

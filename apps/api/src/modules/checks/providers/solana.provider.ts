@@ -18,7 +18,7 @@ import {
   type TopHolderLookup,
 } from './top-holder-sources';
 import { fetchMarketLiquidityUsd } from './market-liquidity';
-import { fetchLpLockFromRugcheck } from './lp-lock';
+import { fetchLpLockFromRugcheck } from './lp-lock-verify';
 import { UserFacingCheckError } from '../check-errors';
 
 function resolveTokenProgram(owner: PublicKey) {
@@ -238,7 +238,7 @@ export class SolanaTokenProvider {
       resolveTopHolderPct(connection, address, mintPubkey, mint.supply),
       fetchTokenMetadata(rpcUrl, address),
       fetchMarketLiquidityUsd(address),
-      fetchLpLockFromRugcheck(address),
+      fetchLpLockFromRugcheck(address, connection),
     ]);
 
     await sleep(100);

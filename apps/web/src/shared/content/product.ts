@@ -80,7 +80,7 @@ export const SIGNALS = [
     readToday: true,
     brief: "Share of LP tokens locked or burned.",
     detail:
-      "Read from Rugcheck for pools that issue an LP token, weighted by USD value. Pools without one, such as concentrated-liquidity pools, are not counted. Unknown when no such pool is found, or when a pool shows a partial locked share that is not verified yet.",
+      "Read from Rugcheck for pools that issue an LP token, weighted by USD value. Mid-range locked shares are checked on-chain (burned supply or known locker owners). Pools without an LP token, such as concentrated-liquidity pools, are not counted. Unknown when no such pool is found, or when a partial share cannot be verified.",
   },
   {
     key: "top_holder_pct",
@@ -105,9 +105,9 @@ export const SIGNALS = [
     title: "Age (hours)",
     field: "Age (hours)",
     readToday: true,
-    brief: "Shown when the mint's history fits in one RPC page.",
+    brief: "Estimated from the oldest mint signature we can page to.",
     detail:
-      "Estimated from the oldest signature in one RPC page. Mints with a long history show Unknown. Newer tokens have less observable history.",
+      "Estimated from the oldest signature across a few RPC pages. Mints with a very long history can still show Unknown. Newer tokens have less observable history.",
   },
 ] as const;
 

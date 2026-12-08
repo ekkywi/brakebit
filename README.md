@@ -58,9 +58,9 @@ pnpm dev
 |---|---|
 | Mint / freeze authority | Solana RPC `getMint` (SPL + Token-2022) |
 | Top holder % | RPC `getTokenLargestAccounts`, then optional Rugcheck / Solscan / Birdeye |
-| Mint age (hours) | RPC signatures (phase 1: one page; long history → unknown) |
+| Mint age (hours) | RPC signatures (paginated; default up to 5×1000 via `MINT_AGE_MAX_PAGES`; still-full history → unknown) |
 | Token name / symbol / logo | Helius DAS `getAsset` when available |
-| LP lock/burn | Rugcheck `markets[].lp`, weighted by USD over pools with an LP token (locked at 95% or more). Pools without an LP token are not counted. Unknown when none, or when any pool shows a partial share (above 0 and below 100) that is not verified yet. |
+| LP lock/burn | Rugcheck `markets[].lp`, weighted by USD over pools with an LP token (locked at 95% or more). Mid-range shares verified on-chain (burned supply or known locker owners). Pools without an LP token are not counted. Unknown when none, or when material partials cannot be verified. |
 | Liquidity USD | DexScreener `tokens/{mint}`, summed over Solana pools. Unknown when no pool is listed. |
 
 Search uses Jupiter’s public token search (proxied by the API). Rate limiting applies to `POST /checks` only.

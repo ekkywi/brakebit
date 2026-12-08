@@ -42,7 +42,8 @@ Status (per tanggal 25 Nov 2026):
 - Session security (8 Des 2026, ROADMAP P1 nomor 8): SELESAI (termasuk GeoIP). Migrasi + TTL/idle + list/revoke API/UI; `/auth/me` mengembalikan `idleExpiresAt` / `sessionExpiresAt`; `SessionIdleGuard` di dashboard (heartbeat ~5m tab fokus, peringatan ~2m, Continue = refresh `/auth/me`). Perbaikan: parser me tidak logout jika field idle hilang; refresh tidak clear user pada error jaringan. GeoIP: lookup kota/negara saat create session saja (`approxLocation`, default `https://ipwho.is`); fail-open ke null → UI "Location unknown"; IP privat/loopback dilewati; `GEOIP_DEV_IP` hanya non-production. Owner konfirmasi lokasi muncul di Sessions (local memakai DEV_IP → San Jose US adalah smoke test, bukan bug).
 - Favicon (28 Nov 2026): `favicon.ico` bawaan template dihapus. Ikon hanya `apps/web/src/app/icon.svg` (empat kotak).
 - UI pass (26–27 Nov 2026) selesai: sudut 0px, skala 80%, blok saldo, dashboard polos, logo. Pengecekan layar member dengan login dilaporkan pemilik sudah oke (28 Nov 2026).
-- BERIKUTNYA: P0 nomor 2 / riwayat per-user / OG / Phase D. Fase B2 dan C ditunda sampai pemilik memintanya.
+- P0 nomor 2 kedalaman sinyal (8 Des 2026): SELESAI. Mint age: pagination `getSignaturesForAddress` (default 5 halaman × 1000, `MINT_AGE_MAX_PAGES`). LP lock: mid-range diverifikasi on-chain (supply 0 = burned 100%; supply > 0 = share di largest accounts milik locker dikenal); dust partial ≤5% boleh diomit; material yang gagal diverifikasi tetap Unknown. Copy product.ts + DESIGN/ROADMAP diperbarui. Tes unit mint-age + lp-lock.
+- BERIKUTNYA: riwayat per-user / OG / Phase D. Fase B2 dan C ditunda sampai pemilik memintanya.
 
 Mulai dari "BERIKUTNYA", kecuali saya minta topik lain. Cek dulu AUTH.md karena status bisa berubah.
 ```
