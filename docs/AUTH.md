@@ -39,7 +39,7 @@ Session hardening for signed-in users. Complements Phase A (opaque hashed sessio
 | Revoke | Revoke **one** other session; **Sign out other devices** (all except current). Do **not** auto-revoke other sessions on every new login. Current logout still revokes only the current session. |
 | Honesty | Reduces stolen-session window; does not remove phishing/malware risk. No “unhackable session” marketing. |
 
-Defaults in API code are now 24h (`SESSION_TTL_MS`) and 30m idle (`SESSION_IDLE_TTL_MS`). GeoIP city/country remains a stub (`null`) until a provider is wired.
+Defaults in API code are now 24h (`SESSION_TTL_MS`) and 30m idle (`SESSION_IDLE_TTL_MS`). GeoIP approx city/country is wired at session create (`approxLocation`; default provider `https://ipwho.is`, override with `GEOIP_BASE_URL`). Fail-open to null → UI “Location unknown”. Private/loopback client IPs are skipped; optional `GEOIP_DEV_IP` applies only when `NODE_ENV` is not `production` (local smoke test).
 
 ### Product decisions for Phase B (agreed)
 
@@ -105,7 +105,7 @@ Defaults in API code are now 24h (`SESSION_TTL_MS`) and 30m idle (`SESSION_IDLE_
 | Crypto top-up (Solana USDC / Solana Pay) | **Not started** (Phase C) |
 | Basic observability (request id + structured logs) | **Done** (2 Dec 2026; ROADMAP P1 #6) |
 | Force-refresh bypass cache | **Done** (2 Dec 2026; ROADMAP P1 #7): API `fresh` + guest reject verified; member UI "Force live" on `/dashboard/check` with spend confirm. Owner confirmed in browser |
-| Session security (TTL 24h, idle 30m, list, revoke, approx city) | **Done except GeoIP** (8 Dec 2026; ROADMAP P1 #8): schema, TTL/idle, list/revoke API + UI, `/auth/me` returns `idleExpiresAt` / `sessionExpiresAt`, `SessionIdleGuard` heartbeat ~5m + warn ~2m. Still open: GeoIP provider (city/country stub) |
+| Session security (TTL 24h, idle 30m, list, revoke, approx city) | **Done** (8 Dec 2026; ROADMAP P1 #8): schema, TTL/idle, list/revoke API + UI, `/auth/me` returns `idleExpiresAt` / `sessionExpiresAt`, `SessionIdleGuard` heartbeat ~5m + warn ~2m, GeoIP approx city/country at session create (`ipwho.is` default; fail-open; `GEOIP_DEV_IP` local-only) |
 | Email + password as required path | Explicitly **out of scope** for MVP |
 
 ---
@@ -209,7 +209,7 @@ Ledger `type` values (small on purpose): `promo_grant`, `purchase`, `spend`, `re
 
 - **Deployment (planned):** web on Vercel at `https://brakebit.com`, API on Render at `https://api.brakebit.com`. Required settings: `CORS_ORIGIN=https://brakebit.com`, `AUTH_DOMAIN=brakebit.com`, `SESSION_COOKIE_DOMAIN=.brakebit.com`, `TRUST_PROXY_HOPS=1` on the API, and `NEXT_PUBLIC_API_URL=https://api.brakebit.com` on the web. Vercel preview URLs are a different site, so they cannot use the cookie against the production API. Test previews separately. Verify that guest quota counts different IPs before launch.
 - Force-refresh (P1 #7): API + `/dashboard/check` control shipped.
-- **Session security (P1 #8):** API + sessions UI + idle heartbeat/warning shipped. GeoIP provider still open (approx city stub).
+- **Session security (P1 #8):** API + sessions UI + idle heartbeat/warning + GeoIP approx city/country at session create shipped.
 - Optional email link for recovery (still no required password).
 - Observability: auth failures, payment anomalies, spend errors.
 - External security review before strong security claims in marketing.
@@ -249,7 +249,7 @@ Reject verify when: wrong domain in message, reused nonce, expired nonce, bad si
 ## Handoff checklist for the next agent / machine
 
 1. Read [`AUTH.md`](./AUTH.md) (this file), [`ROADMAP.md`](./ROADMAP.md), [`STRUCTURE.md`](./STRUCTURE.md), [`DESIGN.md`](./DESIGN.md) for any UI.
-2. Phase A–B core and P1 #5–#8 (except GeoIP on sessions) are done in code. Phase B2 and Phase C remain postponed until the owner asks. **Next options:** GeoIP for session city, P0 #2 signal depth, per-user history, OG, Phase D deploy. Track status in [`continue-prompt.md`](./continue-prompt.md).
+2. Phase A–B core and P1 #5–#8 (including GeoIP on sessions) are done in code. Phase B2 and Phase C remain postponed until the owner asks. **Next options:** P0 #2 signal depth, per-user history, OG, Phase D deploy. Track status in [`continue-prompt.md`](./continue-prompt.md).
 3. Do not invent trading, custody, or multi-chain payment stubs.
 4. After shipping a phase: update the status table above and the matching ROADMAP rows.
 5. Security: follow the Phase A checklist; do not weaken nonce/session rules for convenience.

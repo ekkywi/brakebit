@@ -52,12 +52,78 @@ export class AuthService {
     return createHmac('sha256', salt).update(ip).digest('hex');
   }
 
-  /** GeoIP provider later; city/country stay null until wired. */
-  private async approxLocation(_ip: string): Promise<{
+  private isLookupableIp(ip: string): boolean {
+    const trimmed = ip.trim();
+    if (!trimmed || trimmed === 'unknown') return false;
+    const v4 = trimmed.startsWith('::ffff:')
+      ? trimmed.slice('::ffff:'.length)
+      : trimmed;
+    if (
+      v4 === '127.0.0.1' ||
+      v4 === '0.0.0.0' ||
+      v4.startsWith('10.') ||
+      v4.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(v4)
+    ) {
+      return false;
+    }
+    if (trimmed === '::1' || trimmed.startsWith('fc') || trimmed.startsWith('fd')) {
+      return false;
+    }
+    return true;
+  }
+
+  private async approxLocation(ip: string): Promise<{
     approxCity: string | null;
     approxCountry: string | null;
   }> {
-    return { approxCity: null, approxCountry: null };
+    let lookupIp = ip.trim();
+    if (!this.isLookupableIp(lookupIp)) {
+      const devIp = process.env.GEOIP_DEV_IP?.trim();
+      if (process.env.NODE_ENV === 'production' || !devIp) {
+        return { approxCity: null, approxCountry: null };
+      }
+      lookupIp = devIp;
+    }
+
+    const base =
+      process.env.GEOIP_BASE_URL?.trim().replace(/\/$/, '') ||
+      'https://ipwho.is';
+    const url = `${base}/${encodeURIComponent(lookupIp)}`;
+
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(2_500),
+      });
+      if (!res.ok) {
+        return { approxCity: null, approxCountry: null };
+      }
+      const body = (await res.json()) as {
+        success?: unknown;
+        city?: unknown;
+        country_code?: unknown;
+        country?: unknown;
+        message?: unknown;
+      };
+      if (body.success === false) {
+        return { approxCity: null, approxCountry: null };
+      }
+      const city =
+        typeof body.city === 'string' && body.city.trim()
+          ? body.city.trim().slice(0, 80)
+          : null;
+      const countryRaw =
+        typeof body.country_code === 'string' && body.country_code.trim()
+          ? body.country_code.trim()
+          : typeof body.country === 'string' && body.country.trim()
+            ? body.country.trim()
+            : null;
+      const country = countryRaw ? countryRaw.slice(0, 80) : null;
+      return { approxCity: city, approxCountry: country };
+    } catch {
+      return { approxCity: null, approxCountry: null };
+    }
   }
 
   async createNonce(
